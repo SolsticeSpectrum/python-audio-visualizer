@@ -1,0 +1,57 @@
+import sys
+import numpy
+from glapp.App import *
+from time import perf_counter
+
+
+bpm_list = []
+prev_beat = perf_counter()
+low_freq_avg_list = []
+
+def plot_audio_and_detect_beats(self):
+    xs, ys = self.fft()
+    y_avg = numpy.mean(ys)
+
+    low_freq = [ys[i] for i in range(len(xs)) if xs[i] < 1000]
+    low_freq_avg = numpy.mean(low_freq)
+
+    global low_freq_avg_list
+    low_freq_avg_list.append(low_freq_avg)
+    cumulative_avg = numpy.mean(low_freq_avg_list)
+
+    bass = low_freq[:int(len(low_freq)/2)]
+    bass_avg = numpy.mean(bass)
+    print("bass: {:.2f} vs cumulative: {:.2f}".format(bass_avg, cumulative_avg))
+
+    if (y_avg > 10 and (bass_avg > cumulative_avg * 1.5 or
+            (low_freq_avg < y_avg * 1.2 and bass_avg > cumulative_avg))):
+        global prev_beat
+        curr_time = perf_counter()
+        print(curr_time - prev_beat)
+        if curr_time - prev_beat > 60/180: # 180 BPM max
+            print("beat")
+            global bpm_list
+            bpm = int(60 / (curr_time - prev_beat))
+            if len(bpm_list) < 4:
+                if bpm > 60:
+                    bpm_list.append(bpm)
+                    print(bpm_list)
+            else:
+                bpm_avg = int(numpy.mean(bpm_list))
+                if abs(bpm_avg - bpm) < 35:
+                    bpm_list.append(bpm)
+                    print(bpm_avg)
+
+            prev_beat = curr_time
+
+    if len(low_freq_avg_list) > 50:
+        low_freq_avg_list = low_freq_avg_list[25:]
+        print("REFRESH!!")
+
+    if len(bpm_list) > 24:
+        bpm_list = bpm_list[8:]
+
+    if y_avg < 10:
+        bpm_list = []
+        low_freq_avg_list = []
+        print("new song")
